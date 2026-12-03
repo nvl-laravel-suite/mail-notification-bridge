@@ -67,6 +67,8 @@ $accepted = app(MailNotificationsManager::class)->connection('shop')
 
 `language` selects the render locale and is forwarded to the service; Laravel's previous locale is restored. The trait clones the Mailable. It retains To/Cc/Bcc, subject, HTML, available plain text and supported attachments/inline images. From and Reply-To are service-owned. Files must be accessible at preparation time. The [operations guide](operations.md) covers size and supported-content limits.
 
+Use sender_identity_id in the preparation options to select the UUID of an allowed sending address. Omit it to use the application's default address. The service verifies the grant and supplies From and Reply-To. Keep the same selection and idempotency key when retrying acceptance.
+
 For a single immediate submission, `submitMailNotifications($key, $options, 'shop')` prepares and submits in one call. For previews, durable retries or auditing, prefer prepare-once and `send()`; do not render a fresh timestamp or new content under the old key. A local preview of `$payload['html']` is the prepared host HTML. Service CSS inlining, sender resolution, testing interception and provider MIME construction can change the final delivery; inspect the service's stored message to verify those settings.
 
 ## Users

@@ -56,10 +56,28 @@ test('the Mailable trait submits to the explicit API connection with the origina
     Http::assertSentCount(1);
 });
 
+test('a host Mailable can select a granted sending address by its API UUID', function () {
+    config(['nvl-mail-notification-bridge.connections.orders' => ['base_url' => 'https://orders.example.test/api/v1', 'token' => 'orders-secret']]);
+    Http::fake(['orders.example.test/api/v1/messages' => Http::response(['data' => ['id' => 'mail-42']], 202)]);
+    $addressId = '00000000-0000-4000-8000-000000000042';
+
+    $result = (new OrderReceipt)->submitMailNotifications('order:42:receipt', ['sender_identity_id' => $addressId], 'orders');
+
+    expect($result)->toBe(['data' => ['id' => 'mail-42']]);
+    Http::assertSent(fn (Request $request): bool => $request['sender_identity_id'] === $addressId);
+    Http::assertSentCount(1);
+});
+
 test('Mailable options cannot replace service-owned sender routing or rendered content', function (array $options) {
     expect(fn () => (new OrderReceipt)->toMailNotifications($options))->toThrow(ValidationException::class);
     Http::assertNothingSent();
 })->with([[['client_id' => 'foreign-client']], [['from' => 'spoof@example.test']], [['to' => [['email' => 'other@example.test']]]], [['html' => '<p>Override</p>']], [['language' => []]]]);
+
+test('a malformed sending address UUID is rejected before HTTP submission', function (mixed $selector) {
+    expect(fn () => (new OrderReceipt)->submitMailNotifications('order:42:receipt', ['sender_identity_id' => $selector]))
+        ->toThrow(ValidationException::class, 'Choose a sending address by its UUID.');
+    Http::assertNothingSent();
+})->with(['invalid-address', null, [['invalid-address']]]);
 
 test('oversized Mailable attachments fail before HTTP submission', function () {
     $mail = (new OrderReceipt)->attachData(str_repeat('x', 10 * 1024 * 1024 + 1), 'too-large.pdf');

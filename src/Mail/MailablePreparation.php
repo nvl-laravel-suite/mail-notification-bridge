@@ -8,6 +8,7 @@ use Illuminate\Contracts\View\Factory;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailer;
 use Illuminate\Mail\Transport\ArrayTransport;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Mailer\Header\MetadataHeader;
 use Symfony\Component\Mailer\Header\TagHeader;
@@ -34,7 +35,7 @@ class MailablePreparation
      * Clone, build and render once, retaining the complete supported envelope.
      *
      * Supported options: type, category, language, data, metadata, tags,
-     * external_reference, references, send_at and css. Language also selects
+     * external_reference, references, send_at, sender_identity_id and css. Language also selects
      * Laravel's render locale. Explicit tags/metadata replace Mailable values.
      *
      * @param  array<string, mixed>  $options
@@ -42,9 +43,12 @@ class MailablePreparation
      */
     public function prepare(Mailable $mailable, array $options = []): array
     {
-        $allowed = ['type', 'category', 'language', 'data', 'metadata', 'tags', 'external_reference', 'references', 'send_at', 'css'];
+        $allowed = ['type', 'category', 'language', 'data', 'metadata', 'tags', 'external_reference', 'references', 'send_at', 'sender_identity_id', 'css'];
         if (array_diff(array_keys($options), $allowed) !== []) {
             throw ValidationException::withMessages(['options' => 'Only managed message attributes may be supplied as preparation options.']);
+        }
+        if (array_key_exists('sender_identity_id', $options) && ! Str::isUuid($options['sender_identity_id'])) {
+            throw ValidationException::withMessages(['sender_identity_id' => 'Choose a sending address by its UUID.']);
         }
         if (array_key_exists('language', $options) && $options['language'] !== null && ! is_string($options['language'])) {
             throw ValidationException::withMessages(['language' => 'The language must be a locale string.']);
