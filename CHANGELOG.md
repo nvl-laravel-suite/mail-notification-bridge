@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [7.2.0] - 2026-12-03
+
+<!-- NVL GENERATED CHANGES START -->
+### Changed
+
+- support sender_identity_id in Mailable preparation
+<!-- NVL GENERATED CHANGES END -->
+
 ## [7.1.0] - 2026-11-17
 
 ### Fixed
