@@ -8,6 +8,7 @@
 ### Changed
 
 - support sender_identity_id in Mailable preparation
+- Waves 1-3 correctness, security, curl reuse, and skill fixes across 15 packages
 <!-- NVL GENERATED CHANGES END -->
 
 ## [7.1.0] - 2026-11-17
