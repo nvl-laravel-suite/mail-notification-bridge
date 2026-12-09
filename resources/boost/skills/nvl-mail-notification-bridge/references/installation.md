@@ -57,9 +57,9 @@ Choose exactly one migration owner before the first migration:
 php artisan vendor:publish --tag=nvl-mail-notification-bridge-migrations --no-interaction
 ```
 
-Publish migrations once during initial setup. Laravel retimestamps published migrations; publishing again can create duplicate dated copies even without `--force`. Update config or skills with their separate tags, and avoid a blanket `--provider` publication after migration setup. Do not run both vendor and host migration copies. Keep applied history intact; evolve an installed schema with a new reviewed host migration. Preserve required keys, unique constraints, indexes, ownership declarations and transaction connection.
+Publish migrations once during initial setup. Laravel retimestamps published migrations; publishing again can create duplicate dated copies even without `--force`. Update config or skills with their separate tags, and avoid a blanket `--provider` publication after migration setup. Do not run both vendor and host migration copies. Keep applied history intact; evolve an installed schema with a new reviewed host migration. Preserve required keys, unique constraints, indexes, and transaction connection.
 
-Configure `nvl-mail-notification-bridge.connection` and supported table mappings before migrations, together with any host model declarations. Publication does not create tables, establish actor policy, admit an owner or prove native Ownership adoption.
+Configure `nvl-mail-notification-bridge.connection` and supported table mappings before migrations, together with any host model declarations. Publication does not create tables or establish actor policy.
 
 **Bridge defaults:** receipt migrations and the HTTP receiver both default to disabled. Outbound sending needs no package table. Only enable receipt storage for callbacks; follow [callbacks](callbacks.md) for setup and destructive rollback implications, and [upgrading](upgrading.md) before replacing the copied SDK. Host business authorization remains local; no engine Owner/Client models or provider credentials are installed in the consumer.
 

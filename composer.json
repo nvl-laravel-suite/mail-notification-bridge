@@ -14,7 +14,7 @@
         "ext-json": "*",
         "ext-mbstring": "*",
         "laravel/framework": "^13.0",
-        "nvl/core": "^7.0",
+        "nvl/core": "^8.0",
         "php": "^8.4",
         "symfony/http-foundation": "^7.4.23 || ^8.1.11",
         "symfony/mailer": "^7.4.12 || ^8.0",
@@ -45,7 +45,7 @@
             ]
         },
         "branch-alias": {
-            "dev-main": "7.x-dev"
+            "dev-main": "8.x-dev"
         }
     },
     "scripts": {
