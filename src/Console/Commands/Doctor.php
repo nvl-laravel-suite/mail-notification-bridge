@@ -73,7 +73,7 @@ class Doctor extends Command
                 $errors[] = 'Configure a durable asynchronous webhook queue connection.';
             }
             $queueConnection = $config->get('nvl-mail-notification-bridge.webhooks.connection') ?: $config->get('queue.default');
-            if (is_string($queueConnection) && $config->get('queue.connections.'.$queueConnection.'.driver') === 'database') {
+            if (is_string($queueConnection) && in_array($config->get('queue.connections.'.$queueConnection.'.driver'), ['database', 'monitored-database'], true)) {
                 try {
                     $queueDatabase = $config->get('queue.connections.'.$queueConnection.'.connection');
                     $queueTable = $config->get('queue.connections.'.$queueConnection.'.table', 'jobs');

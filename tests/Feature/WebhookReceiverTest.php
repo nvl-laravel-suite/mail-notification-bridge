@@ -530,3 +530,35 @@ test('the doctor command honors --strict when warnings are present', function ()
         ->expectsOutputToContain('plain HTTP')
         ->assertFailed();
 });
+
+test('monitored-database is accepted as a durable webhook queue by ReceiptStore, recovery, and doctor', function () {
+    bootWebhookReceiver();
+    config([
+        'nvl-mail-notification-bridge.base_url' => 'https://notifications.example.test/api/v1',
+        'nvl-mail-notification-bridge.token' => 'hidden-token',
+        'queue.connections.database.driver' => 'monitored-database',
+    ]);
+    Queue::fake([ProcessWebhookReceipt::class]);
+
+    expect(app(ReceiptStore::class)->usesDurableQueue())->toBeTrue();
+
+    WebhookFixture::post($this, WebhookFixture::body())->assertAccepted();
+    Queue::assertPushed(ProcessWebhookReceipt::class, 1);
+
+    $this->artisan('nvl:mail-notification-bridge:webhooks:recover')->assertSuccessful();
+
+    // Doctor still enforces the jobs table check on monitored-database connections.
+    $this->artisan('nvl:mail-notification-bridge:doctor')->expectsOutputToContain('queue jobs table')->assertFailed();
+
+    Schema::create('jobs', function (Blueprint $table): void {
+        $table->bigIncrements('id');
+        $table->string('queue')->index();
+        $table->longText('payload');
+        $table->unsignedTinyInteger('attempts');
+        $table->unsignedInteger('reserved_at')->nullable();
+        $table->unsignedInteger('available_at');
+        $table->unsignedInteger('created_at');
+    });
+
+    $this->artisan('nvl:mail-notification-bridge:doctor')->assertSuccessful();
+});

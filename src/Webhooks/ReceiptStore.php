@@ -66,7 +66,7 @@ class ReceiptStore
         }
         $driver = $this->config->get('queue.connections.'.$connection.'.driver');
 
-        return in_array($driver, ['database', 'redis', 'sqs', 'beanstalkd'], true);
+        return in_array($driver, ['database', 'monitored-database', 'redis', 'sqs', 'beanstalkd'], true);
     }
 
     public function enqueue(string $connection, string $eventId): bool
