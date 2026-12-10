@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [8.0.2] - 2026-12-10
+
+<!-- NVL GENERATED CHANGES START -->
+### Changed
+
+- support monitored-database durable queue driver across mail-notification-bridge, mail-notifications, and csv
+<!-- NVL GENERATED CHANGES END -->
+
 ## [8.0.1] - 2026-12-10
 
 <!-- NVL GENERATED CHANGES START -->
