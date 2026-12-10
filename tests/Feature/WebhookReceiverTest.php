@@ -481,3 +481,52 @@ test('an open transaction on an unrelated connection does not suppress webhook r
     $this->assertDatabaseCount('nvl_mail_notification_bridge_webhook_receipts', 1);
     Queue::assertPushed(ProcessWebhookReceipt::class, 1);
 });
+
+test('webhook receipt retries use UTC timestamps and claim retries firing on or 1 second before the backoff boundary', function () {
+    bootWebhookReceiver();
+    Queue::fake([ProcessWebhookReceipt::class]);
+    config(['app.timezone' => 'Europe/Sofia']);
+    $this->travelTo('2026-11-01 12:00:00 UTC');
+
+    WebhookFixture::post($this, WebhookFixture::body())->assertAccepted();
+    $created = DB::table('nvl_mail_notification_bridge_webhook_receipts')->first();
+    expect($created->created_at)->toStartWith('2026-11-01 12:00:00');
+
+    $attempts = 0;
+    Event::listen(MailNotificationReceived::class, function () use (&$attempts): void {
+        $attempts++;
+        if ($attempts === 1) {
+            throw new RuntimeException('Transient listener error');
+        }
+    });
+
+    $job = new ProcessWebhookReceipt('default', WebhookFixture::EVENT_ID);
+    expect(fn () => app()->call([$job, 'handle']))->toThrow(RuntimeException::class, 'Transient listener error');
+
+    // Immediate retry before backoff is still blocked.
+    app()->call([$job, 'handle']);
+    expect($attempts)->toBe(1);
+
+    // Retry firing at backoff - 1s (9s for 10s backoff) succeeds without being silently dropped.
+    $this->travel(9)->seconds();
+    app()->call([$job, 'handle']);
+    expect($attempts)->toBe(2);
+    $this->assertDatabaseHas('nvl_mail_notification_bridge_webhook_receipts', ['status' => 'completed', 'attempts' => 2]);
+});
+
+test('the doctor command honors --strict when warnings are present', function () {
+    app()->register(WebhooksServiceProvider::class, true);
+    config([
+        'nvl-mail-notification-bridge.base_url' => 'http://notifications.example.test/api/v1',
+        'nvl-mail-notification-bridge.token' => 'hidden-token',
+        'nvl-mail-notification-bridge.webhooks.enabled' => false,
+    ]);
+
+    $this->artisan('nvl:mail-notification-bridge:doctor')
+        ->expectsOutputToContain('plain HTTP')
+        ->assertSuccessful();
+
+    $this->artisan('nvl:mail-notification-bridge:doctor', ['--strict' => true])
+        ->expectsOutputToContain('plain HTTP')
+        ->assertFailed();
+});

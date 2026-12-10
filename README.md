@@ -14,7 +14,7 @@ Choose the bridge for remote consumption. Choose the delivery engine for embedde
 Requires PHP 8.4+ and Laravel 13, with either Symfony line Laravel 13 supports: Mailer 7.4.12+ or 8.0+, and Mime 7.4.22+ or 8.1.10+. Install from your configured NVL Composer repository:
 
 ```bash
-composer require nvl/mail-notification-bridge:^7.0
+composer require nvl/mail-notification-bridge:^8.0
 php artisan vendor:publish --tag=nvl-mail-notification-bridge-config
 ```
 

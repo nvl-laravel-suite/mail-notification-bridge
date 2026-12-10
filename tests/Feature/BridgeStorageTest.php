@@ -25,6 +25,7 @@ test('the default and inbox connections run on the engine selected for this run'
 
 test('the single optional schema supports fresh install rollback and reapply on the configured connection', function () {
     $migration = require glob(__DIR__.'/../../database/migrations/webhooks/*create_schema.php')[0];
+    expect($migration->getConnection())->toBe('bridge');
     $migration->up();
     expect(Schema::connection('bridge')->hasTable('host_mail_callbacks'))->toBeTrue()
         ->and(Schema::connection(TestCase::selectedDriver())->hasTable('host_mail_callbacks'))->toBeFalse()

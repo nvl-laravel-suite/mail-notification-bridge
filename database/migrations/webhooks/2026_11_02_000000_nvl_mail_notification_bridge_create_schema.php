@@ -10,12 +10,17 @@ use Nvl\Support\Config\PackageStorage;
 
 return new class extends Migration
 {
+    public function getConnection(): ?string
+    {
+        return PackageStorage::connection('mail-notification-bridge');
+    }
+
     /**
      * Run the migrations.
      */
     public function up(): void
     {
-        DB::connection(PackageStorage::connection('mail-notification-bridge'))->getSchemaBuilder()->create(ReceiptStore::table(), function (Blueprint $table) {
+        DB::connection($this->getConnection())->getSchemaBuilder()->create(ReceiptStore::table(), function (Blueprint $table) {
             $table->id();
             $table->string('connection', 100);
             $table->uuid('event_id');
@@ -39,6 +44,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        DB::connection(PackageStorage::connection('mail-notification-bridge'))->getSchemaBuilder()->dropIfExists(ReceiptStore::table());
+        DB::connection($this->getConnection())->getSchemaBuilder()->dropIfExists(ReceiptStore::table());
     }
 };

@@ -25,12 +25,15 @@ class Doctor extends Command
     public function handle(MailNotificationsManager $manager, Repository $config, ReceiptStore $receipts, DatabaseManager $database, Router $router): int
     {
         $errors = [];
+        $warnings = [];
         try {
             $profile = $manager->configuration();
             $url = is_string($profile['base_url'] ?? null) ? parse_url($profile['base_url']) : false;
             if ($url === false || ! in_array($url['scheme'] ?? '', ['https', 'http'], true) || empty($url['host'])
                 || ! is_string($profile['token'] ?? null) || trim($profile['token']) === '') {
                 $errors[] = 'Base URL and token must be configured for the default connection.';
+            } elseif ($url['scheme'] === 'http') {
+                $warnings[] = 'The default Mail Notifications base_url uses plain HTTP instead of HTTPS.';
             }
         } catch (Throwable) {
             $errors[] = 'The default Mail Notifications connection is invalid.';
@@ -92,15 +95,27 @@ class Doctor extends Command
 
             return self::INVALID;
         }
-        if ($this->option('format') === 'json') {
-            $this->line(json_encode(['package' => 'nvl/mail-notification-bridge', 'healthy' => $errors === [], 'errors' => array_values(array_unique($errors))], JSON_THROW_ON_ERROR));
+        $errors = array_values(array_unique($errors));
+        $warnings = array_values(array_unique($warnings));
+        $failed = $errors !== [] || ((bool) $this->option('strict') && $warnings !== []);
 
-            return $errors === [] ? self::SUCCESS : self::FAILURE;
+        if ($this->option('format') === 'json') {
+            $this->line(json_encode([
+                'package' => 'nvl/mail-notification-bridge',
+                'healthy' => ! $failed,
+                'errors' => $errors,
+                'warnings' => $warnings,
+            ], JSON_THROW_ON_ERROR));
+
+            return $failed ? self::FAILURE : self::SUCCESS;
         }
-        foreach (array_unique($errors) as $error) {
+        foreach ($errors as $error) {
             $this->error($error);
         }
-        if ($errors !== []) {
+        foreach ($warnings as $warning) {
+            $this->warn($warning);
+        }
+        if ($failed) {
             return self::FAILURE;
         }
         $this->info('Mail Notifications configuration is ready.');

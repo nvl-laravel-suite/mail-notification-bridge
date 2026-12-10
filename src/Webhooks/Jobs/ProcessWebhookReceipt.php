@@ -29,13 +29,14 @@ class ProcessWebhookReceipt implements ShouldQueue
     public function handle(ReceiptStore $receipts, Dispatcher $events): void
     {
         $token = (string) Str::uuid();
+        $now = now('UTC');
         $claimed = $receipts->receipt($this->connectionName, $this->eventId)
             ->where('attempts', '<', ReceiptStore::MAX_ATTEMPTS)
-            ->where(function (Builder $query): void {
-                $query->where(function (Builder $query): void {
-                    $query->where('status', 'pending')->where(fn (Builder $query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now()));
-                })->orWhere(fn (Builder $query) => $query->where('status', 'processing')->where('lease_until', '<=', now()));
-            })->increment('attempts', 1, ['status' => 'processing', 'lease_token' => $token, 'lease_until' => now()->addSeconds(ReceiptStore::LEASE_SECONDS), 'updated_at' => now()]);
+            ->where(function (Builder $query) use ($now): void {
+                $query->where(function (Builder $query) use ($now): void {
+                    $query->where('status', 'pending')->where(fn (Builder $query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', $now));
+                })->orWhere(fn (Builder $query) => $query->where('status', 'processing')->where('lease_until', '<=', $now));
+            })->increment('attempts', 1, ['status' => 'processing', 'lease_token' => $token, 'lease_until' => $now->copy()->addSeconds(ReceiptStore::LEASE_SECONDS), 'updated_at' => $now]);
         if ($claimed === 0) {
             return;
         }
@@ -56,14 +57,17 @@ class ProcessWebhookReceipt implements ShouldQueue
                 throw new \RuntimeException('Invalid persisted callback payload.');
             }
             $events->dispatch(new MailNotificationReceived($this->connectionName, $this->eventId, $payload));
+            $completedAt = now('UTC');
             $receipts->receipt($this->connectionName, $this->eventId)->where('lease_token', $token)->update([
-                'status' => 'completed', 'completed_at' => now(), 'lease_until' => null, 'lease_token' => null, 'enqueue_until' => null, 'updated_at' => now(),
+                'status' => 'completed', 'completed_at' => $completedAt, 'lease_until' => null, 'lease_token' => null, 'enqueue_until' => null, 'updated_at' => $completedAt,
             ]);
         } catch (Throwable $exception) {
+            $failedAt = now('UTC');
+            $delaySeconds = max(0, ($this->backoff[$attempt - 1] ?? 900) - 1);
             $receipts->receipt($this->connectionName, $this->eventId)->where('lease_token', $token)->update([
                 'status' => $attempt >= ReceiptStore::MAX_ATTEMPTS ? 'failed' : 'pending',
-                'next_attempt_at' => now()->addSeconds($this->backoff[$attempt - 1] ?? 900),
-                'lease_until' => null, 'lease_token' => null, 'enqueue_until' => null, 'updated_at' => now(),
+                'next_attempt_at' => $failedAt->copy()->addSeconds($delaySeconds),
+                'lease_until' => null, 'lease_token' => null, 'enqueue_until' => null, 'updated_at' => $failedAt,
             ]);
 
             throw $exception;

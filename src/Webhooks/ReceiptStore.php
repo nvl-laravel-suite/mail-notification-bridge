@@ -33,9 +33,10 @@ class ReceiptStore
     public function accept(string $connection, string $eventId, string $body): bool
     {
         return $this->database->connection(PackageStorage::connection('mail-notification-bridge'))->transaction(function () use ($connection, $eventId, $body): bool {
+            $now = now('UTC');
             $created = $this->receipts()->insertOrIgnore([
                 'connection' => $connection, 'event_id' => $eventId, 'payload' => $body, 'payload_hash' => hash('sha256', $body),
-                'status' => 'pending', 'attempts' => 0, 'created_at' => now(), 'updated_at' => now(),
+                'status' => 'pending', 'attempts' => 0, 'created_at' => $now, 'updated_at' => $now,
             ]) === 1;
             $receipt = $this->receipt($connection, $eventId)->first();
             if ($receipt === null) {
@@ -73,8 +74,9 @@ class ReceiptStore
         if (! $this->usesDurableQueue()) {
             return false;
         }
+        $now = now('UTC');
         $claimed = $this->eligible($this->receipt($connection, $eventId))->update([
-            'enqueue_until' => now()->addSeconds(self::LEASE_SECONDS), 'updated_at' => now(),
+            'enqueue_until' => $now->copy()->addSeconds(self::LEASE_SECONDS), 'updated_at' => $now,
         ]);
         if ($claimed === 0) {
             return false;
@@ -101,9 +103,10 @@ class ReceiptStore
 
     public function recover(int $limit = 100): int
     {
-        $this->receipts()->where('status', 'processing')->where('lease_until', '<=', now())
+        $now = now('UTC');
+        $this->receipts()->where('status', 'processing')->where('lease_until', '<=', $now)
             ->where('attempts', '>=', self::MAX_ATTEMPTS)
-            ->update(['status' => 'failed', 'lease_until' => null, 'lease_token' => null, 'enqueue_until' => null, 'updated_at' => now()]);
+            ->update(['status' => 'failed', 'lease_until' => null, 'lease_token' => null, 'enqueue_until' => null, 'updated_at' => $now]);
         $recovered = 0;
         $receipts = $this->eligible($this->receipts())->orderBy('id')->limit($limit)->get(['connection', 'event_id']);
         foreach ($receipts as $receipt) {
@@ -130,14 +133,16 @@ class ReceiptStore
 
     private function eligible(Builder $query): Builder
     {
+        $now = now('UTC');
+
         return $query->where('attempts', '<', self::MAX_ATTEMPTS)
-            ->where(fn (Builder $query) => $query->whereNull('enqueue_until')->orWhere('enqueue_until', '<=', now()))
-            ->where(function (Builder $query): void {
-                $query->where(function (Builder $query): void {
+            ->where(fn (Builder $query) => $query->whereNull('enqueue_until')->orWhere('enqueue_until', '<=', $now))
+            ->where(function (Builder $query) use ($now): void {
+                $query->where(function (Builder $query) use ($now): void {
                     $query->where('status', 'pending')
-                        ->where(fn (Builder $query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now()));
-                })->orWhere(function (Builder $query): void {
-                    $query->where('status', 'processing')->where('lease_until', '<=', now());
+                        ->where(fn (Builder $query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', $now));
+                })->orWhere(function (Builder $query) use ($now): void {
+                    $query->where('status', 'processing')->where('lease_until', '<=', $now);
                 });
             });
     }
